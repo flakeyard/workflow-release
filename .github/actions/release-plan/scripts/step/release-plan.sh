@@ -40,6 +40,11 @@ source "${SHELL_LIB}/report.sh"
 readonly MAX_RUN_AGE_DAYS=29 SECONDS_PER_DAY=86400
 # Earlier push runs searched for the last approval request of a repair.
 readonly EARLIER_RUNS=20
+# Attempts to read the pull requests of SHA when the commits/pulls index lags
+# behind a merge, and the delay before the second attempt, doubled before each
+# next one.
+readonly COMMIT_PULLS_ATTEMPTS=3
+readonly COMMIT_PULLS_RETRY_DELAY=5
 RELEASE_HEAD=$(release_head "${BASE}")
 readonly RELEASE_HEAD
 
@@ -118,18 +123,45 @@ find_unreleased_tag() {
   [[ -n ${release} ]] || unreleased_tag=${tag}
 }
 
-# merged_here: print the pending release pull request that SHA merged into
-# BASE; empty when there is none. The pull requests of the commit are read
-# directly, so that a lagging index of labelled issues cannot hide it.
-merged_here() {
-  local prs
-  prs=$(commit_pulls "${SHA}")
-  jq -c --arg base "${BASE}" --arg head "${RELEASE_HEAD}" --arg sha "${SHA}" \
+# is_stale_commit_pulls PRS: true when PRS from commits/SHA/pulls may still be
+# lagging behind a merge: empty (the commit-to-PR index has not caught up yet),
+# or holding a pending release pull request for BASE whose merge metadata is
+# not yet populated.
+is_stale_commit_pulls() {
+  jq -e --arg base "${BASE}" --arg head "${RELEASE_HEAD}" --arg sha "${SHA}" \
     --arg label "${PENDING_LABEL}" '
     def pending: any(.labels[]; .name == $label);
     def release_pr: .base.ref == $base and .head.ref == $head;
     def merged_here: .merged_at != null and .merge_commit_sha == $sha;
-    first(.[] | select(release_pr and pending and merged_here)) // empty' <<<"${prs}"
+    length == 0
+    or any(.[]; release_pr and pending and (merged_here | not))' <<<"$1" >/dev/null
+}
+
+# merged_here: print the pending release pull request that SHA merged into
+# BASE; empty when there is none. The pull requests of the commit are read
+# directly, so that a lagging index of labelled issues cannot hide it, and
+# retried while the commit-to-PR index lags behind a merge.
+merged_here() {
+  local prs pr attempt=1 delay=${COMMIT_PULLS_RETRY_DELAY}
+  while :; do
+    prs=$(commit_pulls "${SHA}")
+    pr=$(jq -c --arg base "${BASE}" --arg head "${RELEASE_HEAD}" --arg sha "${SHA}" \
+      --arg label "${PENDING_LABEL}" '
+      def pending: any(.labels[]; .name == $label);
+      def release_pr: .base.ref == $base and .head.ref == $head;
+      def merged_here: .merged_at != null and .merge_commit_sha == $sha;
+      first(.[] | select(release_pr and pending and merged_here)) // empty' <<<"${prs}")
+    if [[ -n ${pr} ]] || ((attempt >= COMMIT_PULLS_ATTEMPTS)); then
+      [[ -z ${pr} ]] || printf '%s\n' "${pr}"
+      return 0
+    fi
+    # shellcheck disable=SC2310 # is_stale_commit_pulls is the loop condition.
+    if ! is_stale_commit_pulls "${prs}"; then
+      return 0
+    fi
+    sleep "${delay}"
+    attempt=$((attempt + 1)) delay=$((delay * 2))
+  done
 }
 
 # check_release: due when SHA merged a pending release pull request whose
