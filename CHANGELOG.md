@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.11](https://github.com/flakeyard/workflow-release/compare/v0.2.10...v0.2.11) (2026-12-02)
+
+
+### Bug Fixes
+
+* retry stale commit pull-request lookup in release plan ([#133](https://github.com/flakeyard/workflow-release/issues/133)) ([cf6272c](https://github.com/flakeyard/workflow-release/commit/cf6272ce19108473b4625651381430105159cfb2))
+
 ## [0.2.10](https://github.com/flakeyard/workflow-release/compare/v0.2.9...v0.2.10) (2026-11-24)
 
 
