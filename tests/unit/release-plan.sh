@@ -109,6 +109,7 @@ plan_setup
 run_step "release-plan: nothing pending" ok "${ACTIONS}/${step}" "${step}"
 expect_due false
 expect message "::notice::No release due."
+expect sleeps "5 10"
 finish
 
 plan_setup
@@ -117,6 +118,35 @@ fixture "repos/${REPO}/commits/${SHA}/pulls" "[${pr4}]"
 manifest 1.3.0
 run_step "release-plan: this push merged a pending release pull request" ok "${ACTIONS}/${step}" "${step}"
 expect_due true release
+expect sleeps ""
+finish
+
+plan_setup
+pr4=$(pr_json 4 "${SHA}")
+later "repos/${REPO}/commits/${SHA}/pulls" "[${pr4}]"
+manifest 1.3.0
+run_step "release-plan: retries stale empty commits/pulls until release PR appears" ok "${ACTIONS}/${step}" "${step}"
+expect_due true release
+expect sleeps 5
+finish
+
+plan_setup
+pr4=$(pr_json 4 "${SHA}")
+unmerged=$(jq -c '.merged_at = null' <<<"${pr4}")
+fixture "repos/${REPO}/commits/${SHA}/pulls" "[${unmerged}]"
+later "repos/${REPO}/commits/${SHA}/pulls" "[${pr4}]"
+manifest 1.3.0
+run_step "release-plan: retries pending release PR whose merge metadata lags" ok "${ACTIONS}/${step}" "${step}"
+expect_due true release
+expect sleeps 5
+finish
+
+plan_setup
+pr4=$(pr_json 4 "${SHA}" feature)
+later "repos/${REPO}/commits/${SHA}/pulls" "[${pr4}]"
+run_step "release-plan: stops retrying once a non-release PR appears" ok "${ACTIONS}/${step}" "${step}"
+expect_due false
+expect sleeps 5
 finish
 
 # An approval releases every pending pull request, so the plan lists the
@@ -161,6 +191,7 @@ pr4=$(pr_json 4 "${SHA}" feature)
 fixture "repos/${REPO}/commits/${SHA}/pulls" "[${pr4}]"
 run_step "release-plan: merged from another head branch" ok "${ACTIONS}/${step}" "${step}"
 expect_due false
+expect sleeps ""
 finish
 
 plan_setup
