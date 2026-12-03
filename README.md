@@ -499,12 +499,14 @@ every file with typos and its line endings, final newline and trailing
 whitespace with editorconfig-checker (`checks.text`),
 [atom-data-formats][atom-data-formats] lints the YAML, JSON and TOML files with
 yamllint, biome and taplo and the metadata of the actions and of Renovate with
-check-jsonschema (`checks.data-formats`), and treefmt checks the formatting with
-nixfmt, shfmt, prettier and taplo (`checks.treefmt`). The weekly run of
-workflow-check also checks every link of the Markdown files and runs the audits
-of zizmor that need the network, with the apps `markdown-links` and
-`workflows-online`. [`scorecard.yaml`](.github/workflows/scorecard.yaml) runs
-OpenSSF Scorecard through
+check-jsonschema (`checks.data-formats`), treefmt checks the formatting with
+nixfmt, shfmt, prettier and taplo (`checks.treefmt`), and
+[atom-workspace][atom-workspace] checks that no forbidden tool configuration
+files are committed (`checks.workspace-tool-configs`, [FY-0044][fy-0044]). The
+weekly run of workflow-check also checks every link of the Markdown files and
+runs the audits of zizmor that need the network, with the apps `markdown-links`
+and `workflows-online`. [`scorecard.yaml`](.github/workflows/scorecard.yaml)
+runs OpenSSF Scorecard through
 [workflow-scorecard](https://github.com/flakeyard/workflow-scorecard). The
 repository releases itself through
 [`release-self.yaml`](.github/workflows/release-self.yaml), whose release pull
@@ -548,3 +550,5 @@ some checks of this repository are not released yet. Until they are:
   https://github.com/flakeyard/decisions/blob/main/docs/adr/records/0012-develop-in-container.md
 [fy-0042]:
   https://github.com/flakeyard/decisions/blob/main/docs/adr/records/0042-set-up-the-dev-container-with-one-command-and-keep-worktrees-inside-it.md
+[fy-0044]:
+  https://github.com/flakeyard/decisions/blob/main/docs/adr/records/0044-forbid-tool-configs-in-atom-workspace.md
